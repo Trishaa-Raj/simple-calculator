@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Calculator</title>
+  <style>
+    /* --- Basic reset --- */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    html,body { height: 100%; background: #f3f6fb; display: flex; align-items: center; justify-content: center; }
+
+    /* --- Calculator container --- */
+    .calculator {
+      width: 360px;
+      background: linear-gradient(180deg,#ffffff 0%, #f7f9fc 100%);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(20,30,60,0.08);
+    }
+
+    /* --- Display --- */
+    .display {
+      background: #eef4ff;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: right;
+      margin-bottom: 14px;
+      box-shadow: inset 0 -2px 0 rgba(255,255,255,0.6);
+    }
+    .display .small { font-size: 14px; color: #6b7280; min-height: 18px; }
+    .display .main { font-size: 28px; color: #0b1220; font-weight: 600; min-height: 34px; }
+
+    /* --- Buttons grid --- */
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    button {
+      height: 56px;
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: 0 6px 12px rgba(10,20,40,0.06);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      background: white;
+    }
+    button:active { transform: translateY(2px); box-shadow: 0 3px 6px rgba(10,20,40,0.04); }
+
+    /* --- Special button styles --- */
+    .btn-ac { background: linear-gradient(180deg,#ffe7e7,#ffd7d7); color:#8a1f1f; font-weight:600; }
+    .btn-del { background: linear-gradient(180deg,#fff1d6,#ffe9c7); color:#6d4a00; font-weight:600; }
+    .btn-op { background: linear-gradient(180deg,#e8f1ff,#dff0ff); color:#12407a; font-weight:600; }
+    .btn-eq { grid-column: span 2; background: linear-gradient(180deg,#d8ffe6,#bff9d0); color:#064d2c; font-weight:700; }
+
+    /* make zero wider (span two columns) */
+    .btn-zero { grid-column: span 2; text-align: left; padding-left: 20px; }
+
+    /* responsive tweak */
+    @media (max-width: 420px){
+      .calculator { width: calc(100% - 32px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="calculator" role="application" aria-label="Simple calculator">
+    <div class="display" aria-live="polite">
+      <div class="small" id="history"></div>
+      <div class="main" id="result">0</div>
+    </div>
+
+    <div class="keys">
+      <button class="btn-ac" data-action="all-clear">AC</button>
+      <button class="btn-del" data-action="delete">DEL</button>
+      <button class="btn-op" data-value="%" title="percent">%</button>
+      <button class="btn-op" data-value="/" title="divide">÷</button>
+
+      <button data-value="7">7</button>
+      <button data-value="8">8</button>
+      <button data-value="9">9</button>
+      <button class="btn-op" data-value="*" title="multiply">×</button>
+
+      <button data-value="4">4</button>
+      <button data-value="5">5</button>
+      <button data-value="6">6</button>
+      <button class="btn-op" data-value="-" title="subtract">−</button>
+
+      <button data-value="1">1</button>
+      <button data-value="2">2</button>
+      <button data-value="3">3</button>
+      <button class="btn-op" data-value="+" title="add">+</button>
+
+      <button class="btn-zero" data-value="0">0</button>
+      <button data-value=".">.</button>
+      <button class="btn-eq" data-action="calculate">=</button>
+    </div>
+  </div>
+
+  <script>
+    // Simple calculator logic
+    (function(){
+      const resultEl = document.getElementById('result');
+      const historyEl = document.getElementById('history');
+      const keys = document.querySelector('.keys');
+
+      let current = '0';         // current displayed number (string)
+      let previous = '';         // previous value + operator for history
+      let operator = null;       // current operator (+, -, *, /, %)
+      let waitingForOperand = false;
+
+      function updateDisplay(){
+        resultEl.textContent = current;
+        historyEl.textContent = previous;
+      }
+
+      function inputDigit(digit){
+        if (waitingForOperand) {
+          current = digit === '.' ? '0.' : digit;
+          waitingForOperand = false;
+        } else {
+          if (digit === '.' && current.includes('.')) return;
+          current = (current === '0' && digit !== '.') ? digit : current + digit;
+        }
+      }
+
+      function clearAll(){
+        current = '0';
+        previous = '';
+        operator = null;
+        waitingForOperand = false;
+      }
+
+      function deleteLast(){
+        if (waitingForOperand) return;
+        if (current.length === 1 || (current.length === 2 && current.startsWith('-'))){
+          current = '0';
+        } else {
+          current = current.slice(0, -1);
+        }
+      }
+
+      function applyOperator(nextOperator){
+        const inputValue = parseFloat(current);
+        if (operator && !waitingForOperand){
+          // perform calculation with previous operator
+          const computed = calculate(parseFloat(previous.split(' ')[0]), operator, inputValue);
+          current = String(computed);
+          previous = ${current} ${nextOperator};
+        } else {
+          previous = ${current} ${nextOperator};
+        }
+        operator = nextOperator;
+        waitingForOperand = true;
+      }
+
+      function calculate(a, op, b){
+        if (isNaN(a) || isNaN(b)) return 0;
+        switch(op){
+          case '+': return a + b;
+          case '-': return a - b;
+          case '*': return a * b;
+          case '/': return b === 0 ? 'Error' : a / b;
+          case '%': return (a * b) / 100; // interpret as percent-of (e.g. 50 % 20 -> 10)
+          default: return b;
+        }
+      }
+
+      function handleEquals(){
+        if (!operator) return;
+        const a = parseFloat(previous.split(' ')[0]);
+        const b = parseFloat(current);
+        const computed = calculate(a, operator, b);
+        current = String(computed);
+        previous = '';
+        operator = null;
+        waitingForOperand = true;
+      }
+
+      // Click handling
+      keys.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!target.matches('button')) return;
+
+        const action = target.dataset.action;
+        const val = target.dataset.value;
+
+        if (action === 'all-clear') {
+          clearAll();
+        } else if (action === 'delete') {
+          deleteLast();
+        } else if (action === 'calculate') {
+          handleEquals();
+        } else if (val) {
+          if ('0123456789.'.includes(val)) {
+            inputDigit(val);
+          } else if ('+-*/%'.includes(val)) {
+            applyOperator(val);
+          }
+        }
+        // fix display for Error
+        if (current === 'Error') {
+          resultEl.textContent = 'Error';
+          // reset state after brief pause
+          setTimeout(clearAll, 1200);
+        }
+        updateDisplay();
+      });
+
+      // Keyboard support
+      window.addEventListener('keydown', (e) => {
+        if ((e.key >= '0' && e.key <= '9') || e.key === '.') {
+          inputDigit(e.key);
+        } else if (['+','-','*','/','%'].includes(e.key)) {
+          applyOperator(e.key);
+        } else if (e.key === 'Enter' || e.key === '=') {
+          e.preventDefault();
+          handleEquals();
+        } else if (e.key === 'Backspace') {
+          deleteLast();
+        } else if (e.key.toLowerCase() === 'c') {
+          clearAll();
+        } else {
+          return;
+        }
+        updateDisplay();
+      });
+
+      // initialize
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
